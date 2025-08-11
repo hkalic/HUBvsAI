@@ -1,0 +1,14 @@
+{
+  "amount": "1.00",
+  "purpose": "cost",
+  "description": "OPIS 12315415",
+  "payerName": "Pero Perić",
+  "payerAddr1": "Perina ulica 5",
+  "payerAddr2": "10000 Zagreb",
+  "payeeName": "Sve je Moje",
+  "payeeAddr1": "Ovdje 99",
+  "payeeAddr2": "10000 Zagreb",
+  "iban": "HR3235236666666666666",
+  "model": "HR00",
+  "reference": "123-456"
+}

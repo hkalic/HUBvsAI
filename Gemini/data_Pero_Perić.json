@@ -1,0 +1,14 @@
+{
+  "payerName": "Pero Perić",
+  "payerAddress": "Ilica 123",
+  "payerCity": "10000 Zagreb",
+  "recipientName": "Hrvatska Elektroprivreda d.d.",
+  "recipientAddress": "Ulica grada Vukovara 37",
+  "recipientCity": "10000 Zagreb",
+  "amount": "123,45",
+  "recipientIBAN": "HR1210010051863000160",
+  "model": "HR01",
+  "referenceNumber": "123456789-2025-08",
+  "purposeCode": "COST",
+  "description": "testtttt\n3\n4\n2222"
+}

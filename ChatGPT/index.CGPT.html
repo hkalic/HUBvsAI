@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HUB-3A 2D barkod + ispis</title>
+  <style>
+    :root { --gap: 12px; --border: #dcdcdc; --ink: #222; }
+    * { box-sizing: border-box }
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:var(--ink)}
+    h1{font-size:22px;margin:0 0 6px}
+    .sub{color:#666;margin:0 0 14px}
+    fieldset{border:1px solid var(--border);border-radius:10px;margin:12px 0;padding:12px}
+    legend{padding:0 6px}
+    label{display:block;font-size:14px;margin:6px 0 2px}
+    input,textarea,select{width:100%;padding:8px;border:1px solid #cfcfcf;border-radius:8px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+    button{padding:10px 14px;border:0;border-radius:10px;background:#0a7cff;color:#fff;font-weight:700;cursor:pointer}
+    button.secondary{background:#ececec;color:#222}
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+    .codebox{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;background:#f7f7f7;padding:8px;border-radius:8px;border:1px solid #eee}
+    #barcode{border:1px dashed #ccc;border-radius:10px;display:block;margin-top:12px;max-width:100%;cursor:copy}
+    .copyhint{font-size:12px;color:#666;margin:6px 0}
+    /* --- PRINT LAYOUTS --- */
+    .print-wrap{margin-top:18px}
+    .preview-note{font-size:12px;color:#666;margin:6px 0 12px}
+    .a4-sheet{ width:210mm; height:297mm; background:#fff; color:#000;
+      border:1px solid #eee; margin:auto; position:relative; padding:14mm 12mm; }
+    .a4-title{font-size:14pt;font-weight:700;margin-bottom:6mm}
+    .a4-grid{display:grid;grid-template-columns:1fr 1fr;gap:4mm 8mm}
+    .a4-box{border:1px solid #999; padding:3mm; border-radius:2mm}
+    .a4-label{font-size:9pt;color:#333;margin-bottom:1mm}
+    .a4-value{font-size:11pt;min-height:10pt}
+    .a4-bottom{ position:absolute; left:12mm; right:12mm; bottom:14mm;
+      display:grid; grid-template-columns:1fr 68mm; gap:8mm; align-items:start; }
+    .a4-barkod-wrap{border:1px dashed #bbb; padding:3mm; border-radius:2mm; text-align:center}
+    .a4-barkod-wrap canvas{width:100%; height:auto; cursor:copy}
+    .mini{ width:190mm; height:90mm; border:1px dashed #bbb; margin:auto; padding:6mm; background:#fff;
+      display:grid; grid-template-columns:1fr 70mm; gap:8mm; }
+    .mini .left .line{display:flex; gap:6mm; margin-bottom:3mm}
+    .mini .lab{font-size:9pt; color:#444; min-width:34mm}
+    .mini .val{font-size:11pt; border-bottom:1px solid #777; flex:1; padding-bottom:2mm}
+    .mini .barcode canvas{width:100%; height:auto; cursor:copy}
+    @media print{
+      body{margin:0; padding:0; max-width:none}
+      .no-print{display:none !important}
+      .a4-sheet, .mini{border:0}
+      .print-container[data-mode="A4"] .mini{display:none}
+      .print-container[data-mode="MINI"] .a4-sheet{display:none}
+      @page{size:A4; margin:10mm}
+    }
+  </style>
+</head>
+<body>
+  <h1>HUB-3A PDF417 generator</h1>
+  <p class="sub">Unesi podatke, generiraj barkod, biraj ispis (A4/MINI), spremi/učitaj JSON. Klik na barkod = kopira sliku u clipboard.</p>
+
+  <fieldset class="no-print">
+    <legend>Iznos i opis</legend>
+    <div class="row">
+      <div>
+        <label>Iznos (EUR, npr. 123.55)</label>
+        <input id="amount" type="text" inputmode="decimal" placeholder="0.00" value="1.00">
+      </div>
+      <div>
+        <label>Šifra namjene (ISO 20022, npr. COST)</label>
+        <input id="purpose" type="text" maxlength="4" placeholder="COST">
+      </div>
+    </div>
+    <label>Opis plaćanja (max 35)</label>
+    <input id="description" type="text" maxlength="35" placeholder="Opis plaćanja">
+  </fieldset>
+
+  <fieldset class="no-print">
+    <legend>Platitelj</legend>
+    <label>Naziv / Ime i prezime (max 30)</label>
+    <input id="payerName" type="text" maxlength="30" placeholder="Ime Prezime">
+    <div class="row">
+      <div>
+        <label>Ulica i broj (max 27)</label>
+        <input id="payerAddr1" type="text" maxlength="27" placeholder="Ulica 1">
+      </div>
+      <div>
+        <label>Poštanski broj i mjesto (max 27)</label>
+        <input id="payerAddr2" type="text" maxlength="27" placeholder="31000 Osijek">
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="no-print">
+    <legend>Primatelj</legend>
+    <label>Naziv / Ime i prezime (max 25)</label>
+    <input id="payeeName" type="text" maxlength="25" placeholder="Naziv primatelja">
+    <div class="row">
+      <div>
+        <label>Ulica i broj (max 25)</label>
+        <input id="payeeAddr1" type="text" maxlength="25" placeholder="Ulica 2">
+      </div>
+      <div>
+        <label>Poštanski broj i mjesto (max 27)</label>
+        <input id="payeeAddr2" type="text" maxlength="27" placeholder="10000 Zagreb">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>IBAN primatelja (21 znak)</label>
+        <input id="iban" type="text" maxlength="21" placeholder="HR12...">
+      </div>
+      <div>
+        <label>Model (HRxx)</label>
+        <input id="model" type="text" maxlength="4" value="HR00">
+      </div>
+    </div>
+    <label>Poziv na broj primatelja (max 22)</label>
+    <input id="reference" type="text" maxlength="22" placeholder="00-123456789">
+  </fieldset>
+
+  <div class="toolbar no-print">
+    <button id="gen">Generiraj barkod</button>
+    <select id="printMode" title="Odaberi ispis">
+      <option value="A4">Ispis: A4 uplatnica</option>
+      <option value="MINI">Ispis: MINI (donji dio)</option>
+    </select>
+    <button id="doPrint" class="secondary">Ispiši odabrani</button>
+    <button id="saveJson" class="secondary">Spremi JSON</button>
+    <button id="loadJsonBtn" class="secondary">Učitaj JSON</button>
+    <input id="loadJson" type="file" accept="application/json" hidden>
+  </div>
+
+  <canvas id="barcode" width="600" height="260" title="Klikni za kopiranje u clipboard"></canvas>
+  <p class="copyhint">💡 Klik na bilo koji barkod (ovaj, A4 ili MINI) kopira PNG u clipboard. U nekim browserima treba biti preko HTTPS/localhost.</p>
+
+  <details class="no-print">
+    <summary>Pregled sirovog payloada (što ide u barkod)</summary>
+    <pre id="payload" class="codebox"></pre>
+  </details>
+
+  <!-- PREVIEW + PRINT TEMPLATES -->
+  <div class="print-wrap">
+    <p class="preview-note no-print">Pregled ispisa (A4 ili MINI) — odabir iz izbornika gore.</p>
+
+    <div id="printContainer" class="print-container" data-mode="A4">
+      <!-- A4 FULL -->
+      <section class="a4-sheet">
+        <div class="a4-title">HUB-3A &mdash; Nalog za plaćanje (A4)</div>
+
+        <div class="a4-grid">
+          <div class="a4-box">
+            <div class="a4-label">Platitelj</div>
+            <div class="a4-value" id="a4_payerName"></div>
+            <div class="a4-value" id="a4_payerAddr1"></div>
+            <div class="a4-value" id="a4_payerAddr2"></div>
+          </div>
+          <div class="a4-box">
+            <div class="a4-label">Primatelj</div>
+            <div class="a4-value" id="a4_payeeName"></div>
+            <div class="a4-value" id="a4_payeeAddr1"></div>
+            <div class="a4-value" id="a4_payeeAddr2"></div>
+          </div>
+
+          <div class="a4-box">
+            <div class="a4-label">IBAN primatelja</div>
+            <div class="a4-value" id="a4_iban"></div>
+          </div>
+          <div class="a4-box">
+            <div class="a4-label">Model i poziv na broj</div>
+            <div class="a4-value"><span id="a4_model"></span> &nbsp; <span id="a4_reference"></span></div>
+          </div>
+
+          <div class="a4-box">
+            <div class="a4-label">Iznos (EUR)</div>
+            <div class="a4-value" id="a4_amount"></div>
+          </div>
+          <div class="a4-box">
+            <div class="a4-label">Šifra namjene</div>
+            <div class="a4-value" id="a4_purpose"></div>
+          </div>
+
+          <div class="a4-box" style="grid-column:1 / -1">
+            <div class="a4-label">Opis plaćanja</div>
+            <div class="a4-value" id="a4_description"></div>
+          </div>
+        </div>
+
+        <div class="a4-bottom">
+          <div>
+            <div class="a4-label">Napomena</div>
+            <div style="font-size:9pt;color:#555">Ovaj prikaz je prilagođen za kućni ispis. Barkod: PDF417 (HUB-3A).</div>
+          </div>
+          <div class="a4-barkod-wrap">
+            <canvas id="a4_barcode" title="Klikni za kopiranje u clipboard"></canvas>
+            <div style="font-size:8pt;color:#555;margin-top:2mm">2D barkod za skeniranje</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MINI (BOTTOM PART) -->
+      <section class="mini">
+        <div class="left">
+          <div class="line"><div class="lab">Platitelj</div><div class="val" id="m_payer"></div></div>
+          <div class="line"><div class="lab">Adresa</div><div class="val" id="m_payerAddr"></div></div>
+          <div class="line"><div class="lab">Primatelj</div><div class="val" id="m_payee"></div></div>
+          <div class="line"><div class="lab">Adresa</div><div class="val" id="m_payeeAddr"></div></div>
+          <div class="line"><div class="lab">IBAN</div><div class="val" id="m_iban"></div></div>
+          <div class="line"><div class="lab">Model/poziv</div><div class="val"><span id="m_model"></span> <span id="m_reference"></span></div></div>
+          <div class="line"><div class="lab">Iznos (EUR)</div><div class="val" id="m_amount"></div></div>
+          <div class="line"><div class="lab">Šifra</div><div class="val" id="m_purpose"></div></div>
+          <div class="line"><div class="lab">Opis</div><div class="val" id="m_description"></div></div>
+        </div>
+        <div class="barcode">
+          <canvas id="m_barcode" title="Klikni za kopiranje u clipboard"></canvas>
+          <div style="font-size:9pt;color:#555;margin-top:2mm;text-align:center">2D barkod</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- PDF417 generator (MIT) -->
+  <script src="https://unpkg.com/pdf417-js@0.3.0/dist/pdf417.js"></script>
+  <script>
+    // --- Helpers ---
+    const ALLOWED = /[^0-9A-Za-zČčĆćĐđŠšŽž QWXY,.\-+?:'\/()]/g;
+
+    function toCents15(amountStr) {
+      const n = String(amountStr).replace(',', '.').trim();
+      if (!n || isNaN(Number(n))) throw new Error("Neispravan iznos.");
+      const cents = Math.round(Number(n) * 100);
+      return String(cents).padStart(15, '0');
+    }
+    function clean(str, maxLen) { return String(str || '').replace(ALLOWED, '').slice(0, maxLen); }
+    function buildHub3Payload(data) {
+      const lines = [
+        'HRVHUB30','EUR', toCents15(data.amount),
+        clean(data.payerName,30), clean(data.payerAddr1,27), clean(data.payerAddr2,27),
+        clean(data.payeeName,25), clean(data.payeeAddr1,25), clean(data.payeeAddr2,27),
+        clean(data.iban.replace(/\s+/g,''),21),
+        (m=>{ m=(m||'').toUpperCase().replace(/\s+/g,''); if(!/^HR\d{2}$/.test(m)) throw new Error("Model mora biti HRxx (npr. HR00)."); return m; })(data.model),
+        clean(data.reference,22),
+        clean((data.purpose||'').toUpperCase(),4),
+        clean(data.description,35),
+      ];
+      return lines.join('\n');
+    }
+    function drawPdf417(canvas, payload, module=2) {
+      const codes = PDF417.getBarcodeArray(payload, 4, 9);
+      const ctx = canvas.getContext('2d');
+      const height = module * 3;
+      canvas.width  = (codes.num_cols + 2) * module;
+      canvas.height = (codes.num_rows + 2) * height;
+      ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle='#000';
+      const offX = module, offY = height;
+      for (let r=0; r<codes.num_rows; r++){
+        let row=codes.bcode[r], x=offX;
+        for (let c=0; c<codes.num_cols; c++){
+          if(row[c]===1) ctx.fillRect(x, offY + r*height, module, height);
+          x += module;
+        }
+      }
+    }
+
+    function gatherFormData(){
+      return {
+        amount: amount.value, purpose: purpose.value, description: description.value,
+        payerName: payerName.value, payerAddr1: payerAddr1.value, payerAddr2: payerAddr2.value,
+        payeeName: payeeName.value, payeeAddr1: payeeAddr1.value, payeeAddr2: payeeAddr2.value,
+        iban: iban.value, model: model.value, reference: reference.value,
+      };
+    }
+
+    function fillForm(data){
+      amount.value=data.amount||''; purpose.value=data.purpose||''; description.value=data.description||'';
+      payerName.value=data.payerName||''; payerAddr1.value=data.payerAddr1||''; payerAddr2.value=data.payerAddr2||'';
+      payeeName.value=data.payeeName||''; payeeAddr1.value=data.payeeAddr1||''; payeeAddr2.value=data.payeeAddr2||'';
+      iban.value=data.iban||''; model.value=data.model||'HR00'; reference.value=data.reference||'';
+    }
+
+    function fillPrintViews(data){
+      // A4
+      a4_payerName.textContent = data.payerName || '';
+      a4_payerAddr1.textContent = data.payerAddr1 || '';
+      a4_payerAddr2.textContent = data.payerAddr2 || '';
+      a4_payeeName.textContent = data.payeeName || '';
+      a4_payeeAddr1.textContent = data.payeeAddr1 || '';
+      a4_payeeAddr2.textContent = data.payeeAddr2 || '';
+      a4_iban.textContent = data.iban || '';
+      a4_model.textContent = (data.model||'').toUpperCase();
+      a4_reference.textContent = data.reference || '';
+      a4_amount.textContent = data.amount || '';
+      a4_purpose.textContent = (data.purpose||'').toUpperCase();
+      a4_description.textContent = data.description || '';
+      // MINI
+      m_payer.textContent = data.payerName || '';
+      m_payerAddr.textContent = [data.payerAddr1, data.payerAddr2].filter(Boolean).join(', ');
+      m_payee.textContent = data.payeeName || '';
+      m_payeeAddr.textContent = [data.payeeAddr1, data.payeeAddr2].filter(Boolean).join(', ');
+      m_iban.textContent = data.iban || '';
+      m_model.textContent = (data.model||'').toUpperCase();
+      m_reference.textContent = data.reference || '';
+      m_amount.textContent = data.amount || '';
+      m_purpose.textContent = (data.purpose||'').toUpperCase();
+      m_description.textContent = data.description || '';
+    }
+
+    function updateBarcodes(payload){
+      drawPdf417(document.getElementById('barcode'), payload, 2);
+      drawPdf417(document.getElementById('a4_barcode'), payload, 2);
+      drawPdf417(document.getElementById('m_barcode'), payload, 2);
+      payloadEl.textContent = payload;
+    }
+
+    // --- Clipboard copy (canvas -> PNG) ---
+    async function copyCanvasToClipboard(canvas){
+      try{
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+        canvas.title = "✅ Kopirano u clipboard!";
+        setTimeout(()=>canvas.title="Klikni za kopiranje u clipboard",1500);
+      }catch(err){
+        alert("Nije moguće kopirati u clipboard u ovom okruženju. Savjet: desni klik > Save image as…");
+      }
+    }
+    function attachClipboardCopy(canvas){
+      canvas.addEventListener('click', ()=>copyCanvasToClipboard(canvas));
+    }
+
+    // --- UI handlers ---
+    const payloadEl = document.getElementById('payload');
+
+    document.getElementById('gen').addEventListener('click', () => {
+      try{
+        const data = gatherFormData();
+        const payload = buildHub3Payload(data);
+        fillPrintViews(data);
+        updateBarcodes(payload);
+      }catch(e){ alert(e.message); }
+    });
+
+    document.getElementById('printMode').addEventListener('change', (e) => {
+      document.getElementById('printContainer').setAttribute('data-mode', e.target.value);
+    });
+
+    document.getElementById('doPrint').addEventListener('click', () => {
+      try{
+        const data = gatherFormData();
+        const payload = buildHub3Payload(data);
+        fillPrintViews(data);
+        updateBarcodes(payload);
+      }catch(e){/* meh */}
+      const mode = document.getElementById('printMode').value;
+      document.getElementById('printContainer').setAttribute('data-mode', mode);
+      window.print();
+    });
+
+    document.getElementById('saveJson').addEventListener('click', () => {
+      const data = gatherFormData();
+      const pretty = JSON.stringify(data, null, 2);
+      const blob = new Blob([pretty], {type:'application/json'});
+      const name = `hub3a_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // --- UČITAJ JSON ---
+    document.getElementById('loadJsonBtn').addEventListener('click', ()=> loadJson.click());
+    document.getElementById('loadJson').addEventListener('change', async (e)=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      try{
+        const text = await file.text();
+        const data = JSON.parse(text);
+        fillForm(data);
+        // automatski regeneriraj
+        const payload = buildHub3Payload(gatherFormData());
+        fillPrintViews(gatherFormData());
+        updateBarcodes(payload);
+      }catch(err){
+        alert("Neuspješno učitavanje JSON-a: " + err.message);
+      }finally{
+        e.target.value = '';
+      }
+    });
+
+    // init
+    document.getElementById('printContainer').setAttribute('data-mode','A4');
+    // clipboard na sve canvase
+    attachClipboardCopy(document.getElementById('barcode'));
+    attachClipboardCopy(document.getElementById('a4_barcode'));
+    attachClipboardCopy(document.getElementById('m_barcode'));
+  </script>
+</body>
+</html>

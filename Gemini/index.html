@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="hr"> 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-translate-key="pageTitle">HUB-3A Barkod Generator</title>
+    <meta name="theme-color" content="#0056b3"/>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header-container">
+            <h1 data-translate-key="mainHeader">HUB-3A Barkod Generator</h1>
+            <div class="lang-selector">
+                <button id="lang-hr" class="lang-btn active">HR</button>
+                <button id="lang-en" class="lang-btn">EN</button>
+            </div>
+        </div>
+
+        <form id="payment-form" autocomplete="off">
+            <div id="form-container">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="payerName" data-translate-key="payerNameLabel">Ime i prezime / Naziv platitelja*</label>
+                        <input type="text" id="payerName" maxlength="25" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="payerAddress" data-translate-key="payerAddressLabel">Adresa platitelja*</label>
+                        <input type="text" id="payerAddress" maxlength="25" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="payerCity" data-translate-key="payerCityLabel">Grad/mjesto platitelja*</label>
+                        <input type="text" id="payerCity" maxlength="25" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="recipientName" data-translate-key="recipientNameLabel">Ime i prezime / Naziv primatelja*</label>
+                        <input type="text" id="recipientName" maxlength="25" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="recipientAddress" data-translate-key="recipientAddressLabel">Adresa primatelja*</label>
+                        <input type="text" id="recipientAddress" maxlength="25" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="recipientCity" data-translate-key="recipientCityLabel">Grad/mjesto primatelja*</label>
+                        <input type="text" id="recipientCity" maxlength="25" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group form-group-narrow">
+                        <label for="amount" data-translate-key="amountLabel">Iznos (EUR)*</label>
+                        <input type="text" id="amount" pattern="^\d{1,15},\d{2}$" data-translate-key-placeholder="amountPlaceholder" placeholder="npr. 123,45" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="recipientIBAN" data-translate-key="recipientIBANLabel">IBAN primatelja*</label>
+                        <input type="text" id="recipientIBAN" maxlength="21" required autocomplete="new-password">
+                    </div>
+                    <div class="form-group form-group-narrow">
+                        <label for="model" data-translate-key="modelLabel">Model</label>
+                        <input type="text" id="model" maxlength="4">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="referenceNumber" data-translate-key="referenceNumberLabel">Poziv na broj</label>
+                        <input type="text" id="referenceNumber" maxlength="22">
+                    </div>
+                    <div class="form-group form-group-narrow">
+                        <label for="purposeCode" data-translate-key="purposeCodeLabel">Šifra namjene</label>
+                        <input type="text" id="purposeCode" maxlength="4">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="description" data-translate-key="descriptionLabel">Opis plaćanja</label>
+                    <textarea id="description" rows="4" maxlength="140"></textarea>
+                    <small class="field-hint" data-translate-key="descriptionHint">Max 4 retka (35 znakova/retku). Samo prvih 35 znakova ulazi u barkod.</small>
+                </div>
+                <input type="file" id="jsonFileInput" accept=".json" style="display: none;">
+                
+                <div class="action-panels-container">
+                    <div class="action-panel">
+                        <h4 data-translate-key="formActionsTitle">Upravljanje formom</h4>
+                        <div class="button-grid">
+                            <button id="loadJsonBtn" type="button" class="secondary" data-translate-key="loadJsonButton">Učitaj JSON</button>
+                            <button id="saveJsonBtn" type="button" class="info" data-translate-key="saveJsonButton">Spremi JSON</button>
+                            <button id="saveTxtBtn" type="button" class="info" data-translate-key="saveTxtButton">Spremi TEXT</button>
+                            <button id="clearBtn" type="button" class="danger" data-translate-key="clearFieldsButton">Očisti polja</button>
+                        </div>
+                    </div>
+                    <div class="action-panel">
+                        <h4 data-translate-key="barcodeActionsTitle">Upravljanje barkodom</h4>
+                        <div class="button-grid-two">
+                            <button id="generateBtn" type="button" data-translate-key="generateBarcodeButton">Generiraj barkod</button>
+                            <button id="saveBtn" type="button" class="success" disabled data-translate-key="saveImageButton">Spremi sliku</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+        
+        <div id="barcodeResult" style="display: none;">
+            <h2 data-translate-key="generatedBarcodeTitle">Generirani barkod:</h2>
+            <canvas id="barcodeCanvas"></canvas>
+            <div id="copyFeedback" class="copy-feedback"></div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="barcode_library.js"></script>
+    <script src="translations.js" defer></script> 
+    <script src="script.js" defer></script>
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then(() => {
+            console.log('ServiceWorker registration successful');
+          }, err => {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+</body>
+</html>
